@@ -208,9 +208,9 @@ jobs:
   Kernel_CI:
     env:
         GH_TOKEN: ${{ github.token }}
-        ASTONC_KERNEL_SHA: 7ec40be85325cd747f735c05478bf22df2241d82
+        ASTONC_KERNEL_SHA: 68fc396ad5e5367bef36cf4b809cec01d633a366
         ASTONC_MODULES_SHA: 278e26271015598f27934b1f2e5a586828d07993
-        ASTONC_KSU_SHA: 8f902aeb16033024143ae36cf711df902cf02fae
+        ASTONC_KSU_SHA: 4c706b5938665866ebe16944a481a7b91e3396af
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -369,7 +369,7 @@ jobs:
               curl -fLSs "https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/$ASTONC_KSU_SHA/kernel/setup.sh" -o /tmp/astonc-ksu-setup.sh || exit 1
               bash /tmp/astonc-ksu-setup.sh "$ASTONC_KSU_SHA" || exit 1
               test "$(git -C KernelSU-Next rev-parse HEAD)" = "$ASTONC_KSU_SHA" || exit 1
-              test "$(expr 30000 + "$(git -C KernelSU-Next rev-list --count HEAD)")" = 33333 || exit 1
+              test "$(expr 30000 + "$(git -C KernelSU-Next rev-list --count HEAD)")" = 33355 || exit 1
               grep -Eq 'KERNEL_SU_UAPI_VERSION = 5;' KernelSU-Next/uapi/supercall.h || exit 1
               ;;
 
@@ -499,7 +499,7 @@ jobs:
 
           fi
 
-          printf '%s\n' '-g7ec40be85325' > ./.scmversion
+          printf '%s\n' '-g68fc396ad5e5' > ./.scmversion
 
       - name: Make Kernel Configs
         run: |
@@ -683,7 +683,7 @@ jobs:
           record = {'workflow_sha': os.environ['GITHUB_SHA'], 'run_id': os.environ['GITHUB_RUN_ID'],
                     'kernel_sha': head('sm8550'), 'modules_sha': head('sm8550-modules'),
                     'kernelsu_sha': head('sm8550/KernelSU-Next'), 'anykernel_sha': head('AnyKernel3'),
-                    'driver_version': 33333, 'uapi': 5, 'outputs_sha256': outputs,
+                    'driver_version': 33355, 'uapi': 5, 'outputs_sha256': outputs,
                     'provenance_limit': 'CI-recorded source identities; toolchain archive and runner environment are not independently attested'}
           pathlib.Path('build-provenance.json').write_text(json.dumps(record, indent=2) + '\n')
           PY
@@ -691,7 +691,7 @@ jobs:
       - name: Retain review artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: astonc13-33333-uapi5-${{ github.run_id }}
+          name: astonc13-33355-uapi5-${{ github.run_id }}
           retention-days: 30
           include-hidden-files: true
           path: |
