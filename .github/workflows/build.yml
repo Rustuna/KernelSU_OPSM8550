@@ -211,7 +211,7 @@ jobs:
         ASTONC_KERNEL_SHA: 68fc396ad5e5367bef36cf4b809cec01d633a366
         ASTONC_MODULES_SHA: 278e26271015598f27934b1f2e5a586828d07993
         ASTONC_KSU_SHA: 4c706b5938665866ebe16944a481a7b91e3396af
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
       actions: read
