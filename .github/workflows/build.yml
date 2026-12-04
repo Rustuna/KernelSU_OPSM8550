@@ -302,6 +302,9 @@ jobs:
 
           fi
 
+      - name: Apply NCM parent-device fix
+        run: git -C "${{ inputs.soc }}" apply "$GITHUB_WORKSPACE/patches/astonc-ncm-parent.patch"
+
       - name: Download AOSP Clang
         run: |
           case "${{ inputs.clang_version }}" in
@@ -684,6 +687,7 @@ jobs:
                     'kernel_sha': head('sm8550'), 'modules_sha': head('sm8550-modules'),
                     'kernelsu_sha': head('sm8550/KernelSU-Next'), 'anykernel_sha': head('AnyKernel3'),
                     'driver_version': 33355, 'uapi': 5, 'outputs_sha256': outputs,
+                    'ncm_patch_sha256': hashlib.sha256(pathlib.Path('patches/astonc-ncm-parent.patch').read_bytes()).hexdigest(),
                     'provenance_limit': 'CI-recorded source identities; toolchain archive and runner environment are not independently attested'}
           pathlib.Path('build-provenance.json').write_text(json.dumps(record, indent=2) + '\n')
           PY
