@@ -39,18 +39,15 @@ Signed-off-by: Greg Kroah-Hartman <gregkh@linuxfoundation.org>
 Signed-off-by: Jianqiang kang <jianqkang@sina.cn>
 Signed-off-by: Carlos Llamas <cmllamas@google.com>
 Signed-off-by: Sasha Levin <sashal@kernel.org>
----
- drivers/usb/gadget/function/f_ncm.c   | 35 ++++++++++++++++++---------
- drivers/usb/gadget/function/u_ether.c | 22 +++++++++++++++++
- drivers/usb/gadget/function/u_ether.h | 26 ++++++++++++++++++++
- drivers/usb/gadget/function/u_ncm.h   |  2 +-
- 4 files changed, 73 insertions(+), 12 deletions(-)
 
+Astonc 5.15 backport: use explicit mutex locking for the GNU89 build.
+
+---
 diff --git a/drivers/usb/gadget/function/f_ncm.c b/drivers/usb/gadget/function/f_ncm.c
-index addd016ffbb3f..5e240cafbe9ee 100644
+index 9ec6bdf81f915b6de320e761c4b092f77eeaa269..7e30a47c31b77beaf63016d90e1079bf14305497 100644
 --- a/drivers/usb/gadget/function/f_ncm.c
 +++ b/drivers/usb/gadget/function/f_ncm.c
-@@ -1440,6 +1440,7 @@ static int ncm_bind(struct usb_configuration *c, struct usb_function *f)
+@@ -1453,6 +1453,7 @@ static int ncm_bind(struct usb_configuration *c, struct usb_function *f)
  	struct f_ncm_opts	*ncm_opts;
  
  	struct usb_os_desc_table	*os_desc_table __free(kfree) = NULL;
@@ -58,36 +55,34 @@ index addd016ffbb3f..5e240cafbe9ee 100644
  	struct usb_request		*request __free(free_usb_request) = NULL;
  
  	if (!can_support_ecm(cdev->gadget))
-@@ -1453,16 +1454,18 @@ static int ncm_bind(struct usb_configuration *c, struct usb_function *f)
- 			return -ENOMEM;
+@@ -1467,16 +1468,20 @@ static int ncm_bind(struct usb_configuration *c, struct usb_function *f)
  	}
  
--	mutex_lock(&ncm_opts->lock);
+ 	mutex_lock(&ncm_opts->lock);
 -	gether_set_gadget(ncm_opts->net, cdev->gadget);
 -	if (!ncm_opts->bound)
 -		status = gether_register_netdev(ncm_opts->net);
--	mutex_unlock(&ncm_opts->lock);
--
--	if (status)
--		return status;
--
--	ncm_opts->bound = true;
-+	scoped_guard(mutex, &ncm_opts->lock)
-+		if (ncm_opts->bind_count == 0) {
-+			if (!device_is_registered(&ncm_opts->net->dev)) {
-+				gether_set_gadget(ncm_opts->net, cdev->gadget);
-+				status = gether_register_netdev(ncm_opts->net);
-+			} else
-+				status = gether_attach_gadget(ncm_opts->net, cdev->gadget);
-+
-+			if (status)
-+				return status;
-+			net = ncm_opts->net;
++	if (ncm_opts->bind_count == 0) {
++		if (!device_is_registered(&ncm_opts->net->dev)) {
++			gether_set_gadget(ncm_opts->net, cdev->gadget);
++			status = gether_register_netdev(ncm_opts->net);
++		} else {
++			status = gether_attach_gadget(ncm_opts->net, cdev->gadget);
 +		}
++		if (!status)
++			net = ncm_opts->net;
++	}
+ 	mutex_unlock(&ncm_opts->lock);
+-
+ 	if (status)
+ 		return status;
  
+-	ncm_opts->bound = true;
+-
  	ncm_string_defs[1].s = ncm->ethaddr;
  
-@@ -1562,6 +1565,9 @@ static int ncm_bind(struct usb_configuration *c, struct usb_function *f)
+ 	us = usb_gstrings_attach(cdev, ncm_strings,
+@@ -1575,6 +1580,9 @@ static int ncm_bind(struct usb_configuration *c, struct usb_function *f)
  	}
          ncm->notify_req = no_free_ptr(request);
  
@@ -97,7 +92,7 @@ index addd016ffbb3f..5e240cafbe9ee 100644
  	DBG(cdev, "CDC Network: %s speed IN/%s OUT/%s NOTIFY/%s\n",
  			gadget_is_superspeed(c->cdev->gadget) ? "super" :
  			gadget_is_dualspeed(c->cdev->gadget) ? "dual" : "full",
-@@ -1610,7 +1616,7 @@ static void ncm_free_inst(struct usb_function_instance *f)
+@@ -1623,7 +1631,7 @@ static void ncm_free_inst(struct usb_function_instance *f)
  	struct f_ncm_opts *opts;
  
  	opts = container_of(f, struct f_ncm_opts, func_inst);
@@ -106,7 +101,7 @@ index addd016ffbb3f..5e240cafbe9ee 100644
  		gether_cleanup(netdev_priv(opts->net));
  	else
  		free_netdev(opts->net);
-@@ -1672,9 +1678,12 @@ static void ncm_free(struct usb_function *f)
+@@ -1685,9 +1693,12 @@ static void ncm_free(struct usb_function *f)
  static void ncm_unbind(struct usb_configuration *c, struct usb_function *f)
  {
  	struct f_ncm *ncm = func_to_ncm(f);
@@ -119,7 +114,7 @@ index addd016ffbb3f..5e240cafbe9ee 100644
  	hrtimer_cancel(&ncm->task_timer);
  
  	kfree(f->os_desc_table);
-@@ -1690,6 +1699,10 @@ static void ncm_unbind(struct usb_configuration *c, struct usb_function *f)
+@@ -1703,6 +1714,10 @@ static void ncm_unbind(struct usb_configuration *c, struct usb_function *f)
  
  	kfree(ncm->notify_req->buf);
  	usb_ep_free_request(ncm->notify, ncm->notify_req);
@@ -131,10 +126,10 @@ index addd016ffbb3f..5e240cafbe9ee 100644
  
  static struct usb_function *ncm_alloc(struct usb_function_instance *fi)
 diff --git a/drivers/usb/gadget/function/u_ether.c b/drivers/usb/gadget/function/u_ether.c
-index e84178bffe780..e972de236be5e 100644
+index 6f4232d8ee775a61db965c41fe5242acecfd93d4..eea98c4e548e78e90038c10cebb22af549c566be 100644
 --- a/drivers/usb/gadget/function/u_ether.c
 +++ b/drivers/usb/gadget/function/u_ether.c
-@@ -910,6 +910,28 @@ void gether_set_gadget(struct net_device *net, struct usb_gadget *g)
+@@ -908,6 +908,28 @@ void gether_set_gadget(struct net_device *net, struct usb_gadget *g)
  }
  EXPORT_SYMBOL_GPL(gether_set_gadget);
  
@@ -164,7 +159,7 @@ index e84178bffe780..e972de236be5e 100644
  {
  	struct eth_dev *dev;
 diff --git a/drivers/usb/gadget/function/u_ether.h b/drivers/usb/gadget/function/u_ether.h
-index 40144546d1b07..3e12d60053c13 100644
+index 40144546d1b07f4f1787db0753df9213e81bc742..3e12d60053c13615b129c6c7a209b404446f45aa 100644
 --- a/drivers/usb/gadget/function/u_ether.h
 +++ b/drivers/usb/gadget/function/u_ether.h
 @@ -149,6 +149,32 @@ static inline struct net_device *gether_setup_default(void)
@@ -201,7 +196,7 @@ index 40144546d1b07..3e12d60053c13 100644
   * gether_set_dev_addr - initialize an ethernet-over-usb link with eth address
   * @net: device representing this link
 diff --git a/drivers/usb/gadget/function/u_ncm.h b/drivers/usb/gadget/function/u_ncm.h
-index 5408854d84072..297e5087872f3 100644
+index 5408854d84072dc7e35646ee978fb09cdeaa7f19..297e5087872f3f84a76b334335df65a5c9919c79 100644
 --- a/drivers/usb/gadget/function/u_ncm.h
 +++ b/drivers/usb/gadget/function/u_ncm.h
 @@ -18,7 +18,7 @@
